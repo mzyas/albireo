@@ -20,7 +20,8 @@ pnpm build
 API 密钥在面板的 **API Keys** 里填写，或者在终端里用 `keys` 子命令填写。密钥加密保存在用户配置目录（不在工作区里），主密钥由系统凭据库保管，没有系统凭据库时用你设置的口令保护。Albiagent 不从环境变量读取密钥。
 
 ```bash
-node packages/cli/dist/cli.js              # 启动内核，在浏览器里打开打印出的面板地址
+node packages/cli/dist/cli.js              # 在交互终端启动 TUI；非 TTY 时打印面板地址
+node packages/cli/dist/cli.js --web        # 启动内核，在浏览器里打开打印出的面板地址
 node packages/cli/dist/cli.js --prompt "…" # 无头运行一次后退出
 node packages/cli/dist/cli.js keys set anthropic  # 在终端里保存 API 密钥（输入不回显）
 node packages/cli/dist/cli.js --help       # 全部参数

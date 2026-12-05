@@ -5,6 +5,7 @@
     { "path": "packages/vault" },
     { "path": "packages/store" },
     { "path": "packages/server" },
+    { "path": "packages/tui" },
     { "path": "packages/panel" },
     { "path": "packages/desktop" },
     { "path": "packages/cli" }

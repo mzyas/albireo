@@ -1,0 +1,536 @@
+{
+  "history": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "look at this"
+        },
+        {
+          "type": "image",
+          "mimeType": "image/png",
+          "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        },
+        {
+          "type": "image",
+          "mimeType": "image/svg+xml",
+          "data": "PHN2Zz48L3N2Zz4="
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "part-a"
+        },
+        {
+          "type": "text",
+          "text": "part-b"
+        },
+        {
+          "type": "tool_call",
+          "id": "toolu_01/ABC.def!xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "name": "list_dir",
+          "input": {
+            "path": "."
+          }
+        }
+      ],
+      "native": {
+        "provider": "anthropic",
+        "model": "claude-x",
+        "api": "anthropic-messages",
+        "payload": [
+          {
+            "type": "thinking",
+            "thinking": "SECRET-THOUGHTS",
+            "signature": "sig-1"
+          },
+          {
+            "type": "text",
+            "text": "part-a"
+          },
+          {
+            "type": "text",
+            "text": "part-b"
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_01/ABC.def!xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "name": "list_dir",
+            "input": {
+              "path": "."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "callId": "toolu_01/ABC.def!xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content": "boom",
+          "isError": true,
+          "parts": [
+            {
+              "type": "image",
+              "mimeType": "image/png",
+              "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_call",
+          "id": "orphan-1",
+          "name": "list_dir",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "next"
+        }
+      ]
+    }
+  ],
+  "anthropicNative": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "look at this"
+        },
+        {
+          "type": "image",
+          "source": {
+            "type": "base64",
+            "media_type": "image/png",
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+          }
+        },
+        {
+          "type": "text",
+          "text": "[omitted image: unsupported MIME type \"image/svg+xml\"]"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "SECRET-THOUGHTS",
+          "signature": "sig-1"
+        },
+        {
+          "type": "text",
+          "text": "part-a"
+        },
+        {
+          "type": "text",
+          "text": "part-b"
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01/ABC.def!xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "name": "list_dir",
+          "input": {
+            "path": "."
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01/ABC.def!xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content": [
+            {
+              "type": "text",
+              "text": "boom"
+            },
+            {
+              "type": "image",
+              "source": {
+                "type": "base64",
+                "media_type": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+              }
+            }
+          ],
+          "is_error": true
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "orphan-1",
+          "name": "list_dir",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "orphan-1",
+          "content": "No result was recorded for this tool call.",
+          "is_error": true
+        },
+        {
+          "type": "text",
+          "text": "next"
+        }
+      ]
+    }
+  ],
+  "anthropicRebuilt": [
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "look at this"
+        },
+        {
+          "type": "image",
+          "source": {
+            "type": "base64",
+            "media_type": "image/png",
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+          }
+        },
+        {
+          "type": "text",
+          "text": "[omitted image: unsupported MIME type \"image/svg+xml\"]"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "part-a"
+        },
+        {
+          "type": "text",
+          "text": "part-b"
+        },
+        {
+          "type": "tool_use",
+          "id": "toolu_01_ABC_def_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "name": "list_dir",
+          "input": {
+            "path": "."
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "toolu_01_ABC_def_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+          "content": [
+            {
+              "type": "text",
+              "text": "boom"
+            },
+            {
+              "type": "image",
+              "source": {
+                "type": "base64",
+                "media_type": "image/png",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+              }
+            }
+          ],
+          "is_error": true
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "tool_use",
+          "id": "orphan-1",
+          "name": "list_dir",
+          "input": {}
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "tool_result",
+          "tool_use_id": "orphan-1",
+          "content": "No result was recorded for this tool call.",
+          "is_error": true
+        },
+        {
+          "type": "text",
+          "text": "next"
+        }
+      ]
+    }
+  ],
+  "openaiCompletions": [
+    {
+      "role": "system",
+      "content": "SYS"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "look at this\n[omitted image: unsupported MIME type \"image/svg+xml\"]"
+        },
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": "part-apart-b",
+      "tool_calls": [
+        {
+          "id": "toolu_01_ABC_def_xxxxxxxxxxxxxxxxxxxxxxx",
+          "type": "function",
+          "function": {
+            "name": "list_dir",
+            "arguments": "{\"path\":\".\"}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "toolu_01_ABC_def_xxxxxxxxxxxxxxxxxxxxxxx",
+      "content": "boom"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "image_url",
+          "image_url": {
+            "url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+          }
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": null,
+      "tool_calls": [
+        {
+          "id": "orphan-1",
+          "type": "function",
+          "function": {
+            "name": "list_dir",
+            "arguments": "{}"
+          }
+        }
+      ]
+    },
+    {
+      "role": "tool",
+      "tool_call_id": "orphan-1",
+      "content": "No result was recorded for this tool call."
+    },
+    {
+      "role": "user",
+      "content": "next"
+    }
+  ],
+  "openaiResponses": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "look at this"
+        },
+        {
+          "type": "input_image",
+          "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        },
+        {
+          "type": "input_text",
+          "text": "[omitted image: unsupported MIME type \"image/svg+xml\"]"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [
+        {
+          "type": "output_text",
+          "text": "part-apart-b"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "toolu_01_ABC_def_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "name": "list_dir",
+      "arguments": "{\"path\":\".\"}"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "toolu_01_ABC_def_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "output": [
+        {
+          "type": "input_text",
+          "text": "boom"
+        },
+        {
+          "type": "input_image",
+          "image_url": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "orphan-1",
+      "name": "list_dir",
+      "arguments": "{}"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "orphan-1",
+      "output": "No result was recorded for this tool call."
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "content": [
+        {
+          "type": "input_text",
+          "text": "next"
+        }
+      ]
+    }
+  ],
+  "google": [
+    {
+      "role": "user",
+      "parts": [
+        {
+          "text": "look at this"
+        },
+        {
+          "inlineData": {
+            "mimeType": "image/png",
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+          }
+        },
+        {
+          "text": "[omitted image: unsupported MIME type \"image/svg+xml\"]"
+        }
+      ]
+    },
+    {
+      "role": "model",
+      "parts": [
+        {
+          "text": "part-a"
+        },
+        {
+          "text": "part-b"
+        },
+        {
+          "functionCall": {
+            "id": "toolu_01_ABC_def_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "name": "list_dir",
+            "args": {
+              "path": "."
+            }
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "toolu_01_ABC_def_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "name": "list_dir",
+            "response": {
+              "error": "boom"
+            }
+          }
+        },
+        {
+          "inlineData": {
+            "mimeType": "image/png",
+            "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="
+          }
+        }
+      ]
+    },
+    {
+      "role": "model",
+      "parts": [
+        {
+          "functionCall": {
+            "id": "orphan-1",
+            "name": "list_dir",
+            "args": {}
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "parts": [
+        {
+          "functionResponse": {
+            "id": "orphan-1",
+            "name": "list_dir",
+            "response": {
+              "error": "No result was recorded for this tool call."
+            }
+          }
+        },
+        {
+          "text": "next"
+        }
+      ]
+    }
+  ]
+}

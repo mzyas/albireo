@@ -19,6 +19,7 @@ export {
   SessionManager,
 } from "./manager.js";
 export type * from "./protocol.js";
+export { Workspace, WorkspaceError, type WorkspaceErrorCode } from "./workspace.js";
 
 export interface PanelServerOptions {
   /** 0 (default) picks a free port. */
@@ -105,6 +106,9 @@ async function handleSecrets(
   secrets: SecretManager | undefined,
 ): Promise<void> {
   try {
+    // A host may open the vault without asking the OS credential store yet (see
+    // VaultStore.ready); everything below shows or changes the vault, so finish that first.
+    await secrets?.ready();
     if (req.method === "GET" && pathname === "/secrets") {
       // Pick up providers.json edits made by another process (CLI or a text editor). A failed
       // reload must not hide the status: the panel needs it to show what is wrong.

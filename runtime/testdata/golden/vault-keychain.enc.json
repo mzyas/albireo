@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "kdf": {
+    "mode": "os-keychain",
+    "salt": "ZWlwnwKMO88p66TKkXvdBg=="
+  },
+  "iv": "mLYjK0En5kSI0KB/",
+  "tag": "W/IhS0HQa2UlF0RhXFB7tQ==",
+  "ciphertext": "C6YNC9k0kLktQrYnxJCCwZKwlwwpBzFsL6rSXyzfBDh68zzKX5RZd3HM+W7sYO0vJc6cO/kOr5nngmjHsYe/KhFTm3waNjHBAma98YzpoM6guErVqXqOm491qdxuyCj9ZQYKFJdBTXADK8nVSiVY9eWncDQkJ+gzcePNo8hhAeokY3MggEN/VjMh7qNjwccEbqkzqOOQUBn8RLZdPgZntAvb7aPfXwsKfnOrPMROARRU5MimFyORisg0s3bQ93VjM6+YOcz9rYn12xs1KLksol5raU//70hGV2UQeG0Hfwl+zrb7Aq3trjF5SI74TTL9/M08ajsXF0hlmmlzeXwjbvntKqcLknFfn+0qacAaZMzgC9YyjcBIobyo8D7G5uUA7/aL494P1LzSCFhFO+hLj3NnYrAesYB25ztUTM8XQvsQfKi/kKrynvXbcn6pMhKQZ/EZDs4M/7RvYodAU8/nhsFkjWMRFFdaTCw+nsxu/MOW35WJ7a5gF2uzE2S9qGLdaJ82UqWaKqk8zNzX+TI5xwCn3Ks0/hgIK0uMFTNetqHOoN0AP6f+ZMu4w6b7+02DqowjCgRnqQon8C1Dxw=="
+}

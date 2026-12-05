@@ -327,6 +327,7 @@ export function createSubagentTools(): AnyTool[] {
     }),
     async run(input, ctx) {
       if (!ctx.tasks) throw new Error("Subagent scheduler is not available in this session.");
+      if (input.provider) await ctx.tasks.prepareProviders?.();
       const task = ctx.tasks.spawnSubagent({
         label: input.label,
         prompt: input.prompt,

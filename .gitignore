@@ -6,3 +6,8 @@ packages/cli/panel/
 .env
 .env.*
 !.env.example
+
+# Go runtime local build outputs & optional embedded panel artifact
+runtime/bin/
+runtime/*.exe
+runtime/internal/server/panel_dist/index.html

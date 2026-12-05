@@ -1,0 +1,38 @@
+{
+  "name": "@albiagent/tui",
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Albiagent terminal UI: primary-screen streaming TUI talking directly to SessionManager and SecretManager.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mzyas/albiagent.git",
+    "directory": "packages/tui"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "tsc -b",
+    "test": "node --test \"test/**/*.test.mjs\""
+  },
+  "dependencies": {
+    "@albiagent/core": "workspace:*",
+    "@albiagent/server": "workspace:*",
+    "@albiagent/vault": "workspace:*"
+  }
+}

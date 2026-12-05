@@ -111,6 +111,16 @@ export function registerVaultProviders(
       return secret ? redacting(inner, secret) : inner;
     });
   }
+  // A vault opened with `deferKeychain` has not read its keys yet: `registry.prepare()` has it do
+  // that and registers again.
+  registry.setPreparer(
+    vault.keychainPending
+      ? async () => {
+          await vault.ready();
+          registerVaultProviders(registry, vault, factories, config);
+        }
+      : undefined,
+  );
   return registry;
 }
 

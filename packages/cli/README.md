@@ -9,7 +9,7 @@ npm install -g @albiagent/cli
 albiagent --help     # all usage and options
 ```
 
-- Started without a prompt, it runs the kernel and prints the address of the GUI panel to open in a browser.
+- Started without a prompt in an interactive terminal (TTY), it launches the built-in terminal UI (TUI). Pass `--web` (or run non-interactively) to start the browser GUI panel server instead.
 - Given a prompt, it runs once headless and prints the result to stdout.
 - API keys are stored encrypted in the user config directory and managed with `albiagent keys` or in the panel. Albiagent never reads keys from environment variables.
 
@@ -32,7 +32,7 @@ npm install -g @albiagent/cli
 albiagent --help     # 全部用法和参数
 ```
 
-- 不带提示词启动时，运行内核并打印面板地址，在浏览器里打开即可。
+- 在交互式终端（TTY）下不带提示词启动时，默认进入内置终端交互界面（TUI）；加 `--web`（或在非交互环境下运行）则启动内核并打印浏览器面板地址。
 - 带提示词时，无头运行一次，结果输出到 stdout。
 - API 密钥加密保存在用户配置目录，用 `albiagent keys` 或在面板里管理。Albiagent 不从环境变量读取密钥。
 

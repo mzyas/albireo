@@ -79,6 +79,12 @@ export interface VaultStoreOptions {
   dir?: string;
   /** Holder of the master key for os-keychain mode. Defaults to the platform's store; null disables it. */
   protector?: KeyProtector | null;
+  /**
+   * Leave the OS credential store alone in `open`: no availability check for a missing vault and
+   * no unlock of an os-keychain vault until `ready()`. Asking it spawns a process (PowerShell on
+   * Windows), which a run that needs no credential shouldn't wait for. Default false.
+   */
+  deferKeychain?: boolean;
 }
 
 export const VAULT_FILE = "vault.enc.json";
@@ -104,6 +110,9 @@ export class VaultStore {
   private broken = false;
   private problem: string | undefined;
   private queue: Promise<unknown> = Promise.resolve();
+  /** What `open` left for `ready()` (with `deferKeychain`); undefined once done or never deferred. */
+  private pendingKeychain: (() => Promise<void>) | undefined;
+  private keychainDone: Promise<void> | undefined;
 
   private constructor(opts: VaultStoreOptions) {
     this.dir = opts.dir ?? defaultVaultDir();
@@ -112,8 +121,9 @@ export class VaultStore {
   }
 
   /**
-   * Read the vault header and, for an os-keychain vault, unlock it right away. Never throws for a
-   * missing, locked or unreadable vault: the problem is reported through `state` and `error`.
+   * Read the vault header and, for an os-keychain vault, unlock it right away (with `deferKeychain`,
+   * at `ready()`). Never throws for a missing, locked or unreadable vault: the problem is reported
+   * through `state` and `error`.
    */
   static async open(opts: VaultStoreOptions = {}): Promise<VaultStore> {
     const store = new VaultStore(opts);
@@ -126,17 +136,45 @@ export class VaultStore {
       return store;
     }
     if (!envelope) {
-      store.keychainAvailable = (await store.protector?.available().catch(() => false)) ?? false;
-      return store;
+      // Only `protection` (the mode a new vault would get) depends on it; `initialize` asks again.
+      store.pendingKeychain = async () => {
+        store.keychainAvailable = (await store.protector?.available().catch(() => false)) ?? false;
+      };
+    } else {
+      store.kdf = envelope.kdf;
+      if (envelope.kdf.mode === "os-keychain") {
+        store.keychainAvailable = true;
+        store.pendingKeychain = () =>
+          store.unlock().catch((err) => {
+            store.problem = err instanceof VaultError ? err.message : "Could not unlock the vault.";
+          });
+      }
     }
-    store.kdf = envelope.kdf;
-    if (envelope.kdf.mode === "os-keychain") {
-      store.keychainAvailable = true;
-      await store.unlock().catch((err) => {
-        store.problem = err instanceof VaultError ? err.message : "Could not unlock the vault.";
-      });
-    }
+    if (!opts.deferKeychain) await store.ready();
     return store;
+  }
+
+  /**
+   * Finish what `open` left for later with `deferKeychain`: the OS credential store check for a
+   * missing vault, or the unlock of an os-keychain vault. Until then such a vault reports
+   * `locked`, and a missing one a `protection` of "passphrase". Runs once; never throws (problems
+   * go to `error`, as in `open`). Resolves at once when nothing was deferred.
+   */
+  ready(): Promise<void> {
+    if (!this.keychainDone) {
+      const pending = this.pendingKeychain;
+      this.keychainDone = pending
+        ? pending().finally(() => {
+            this.pendingKeychain = undefined;
+          })
+        : Promise.resolve();
+    }
+    return this.keychainDone;
+  }
+
+  /** True while `ready()` still has to ask the OS credential store (only after a deferred `open`). */
+  get keychainPending(): boolean {
+    return this.pendingKeychain !== undefined;
   }
 
   get state(): VaultState {

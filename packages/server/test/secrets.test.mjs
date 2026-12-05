@@ -357,3 +357,33 @@ test("POST /secrets/service and DELETE /secrets/service/:scope/:name store maske
     await s.cleanup();
   }
 });
+
+test("/secrets finishes opening a vault the host opened with deferKeychain", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "albiagent-server-"));
+  const protector = new MemoryKeyProtector();
+  let panel;
+  try {
+    const created = await VaultStore.open({ dir, protector });
+    await created.initialize();
+    await created.updateProvider("anthropic", { apiKey: KEY });
+
+    const vault = await VaultStore.open({ dir, protector, deferKeychain: true });
+    const config = await ProviderConfigStore.open({ dir });
+    const factories = { anthropic: () => new ScriptedProvider([{ text: "hello" }], "anthropic") };
+    const registry = createVaultRegistry(vault, factories, config);
+    const session = new Session({ providers: registry, provider: "anthropic", tools: builtinTools, cwd: dir });
+    const secrets = new SecretManager({ vault, registry, config, session, factories });
+    assert.equal(vault.state, "locked");
+    panel = await startPanelServer(session, { secrets });
+    const url = new URL(panel.url);
+    const res = await request(url.origin, { pathname: "/secrets", token: url.searchParams.get("token") });
+    const status = JSON.parse(res.text);
+    assert.equal(status.state, "unlocked");
+    assert.equal(status.protection, "os-keychain");
+    assert.equal(status.providers.anthropic.hasKey, true);
+    assert.equal(status.providers.anthropic.configured, true);
+  } finally {
+    await panel?.close();
+    await rm(dir, { recursive: true, force: true });
+  }
+});

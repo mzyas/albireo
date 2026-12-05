@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "kdf": {
+    "mode": "passphrase",
+    "salt": "hkMGsIWXEBSvHgo7rELivA==",
+    "scrypt": {
+      "N": 32768,
+      "r": 8,
+      "p": 1
+    }
+  },
+  "iv": "JqeLUi1Md6VauqrO",
+  "tag": "RLU+wHQwOM1BJUKxKOZp4Q==",
+  "ciphertext": "8bVXjEdPOoIXEq0JlJTY/YnAQpEFnry+WimLxZdDmL35xKpOwh8iqlMhs7VtzyK05vBYb+4lFU6FiDu9elUIBeslGmVP1mfC7WdpL136UgOvEwtU5aBlOrwUf5AezX8JZh0ay6AGiJrAEEAYR3+1xeXvNk+ivAa90z4DFVkJqoQWm+DR1otYqhjZDYb3tLO5Gh0/DL1ONxFC/6ZsCD8AV2uJM/pzFRF0rsytTrOQSBVbV6U/K3SyzOHYaykO16j3OKUptOixiqXIsKPhvApgPjeDcCk/Ia9gH7andQSJiOlFIopsdJysug/3r//Ym8Vxf5wBA5as4tliLyR/+dFoiuHjOYHXn+C8FU0Wp1b8yaoLyMt9hJMcQdjYS2Ct+vi6ZukHcxQFI9a4hTwu4ai73wWNv/kQAr/muwfX6TH0j+QiwVZ79yYDXd1lMsevdKGTAQFuf0ZFqTRA/eeSCoQUV/ISZc7QcVeNVVc2qZ8pBAFI1EFTB3jGt8J64bbV85W/6dDD66pU22u7Zjn7kx/WyUbyfn8u9CvN3kQ0ehDxujvxWosChK73lr2LWKxc3BbucFZzHO3aOqEdrGow8w=="
+}

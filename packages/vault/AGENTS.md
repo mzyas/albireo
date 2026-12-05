@@ -23,6 +23,8 @@
 
 模式写在文件头 `kdf.mode` 里，参数以 `crypto.ts` 的常量为准。
 
+**延后问系统凭据库**：`VaultStore.open({ deferKeychain: true })` 只读文件头，不检查凭据库是否可用（vault 还不存在时），也不解锁 os-keychain vault，留给 `ready()`。问一次要起一个进程（Windows 上是 PowerShell），不需要凭据的运行不该等它。在 `ready()` 之前，这样的 vault 显示为 `locked`，不存在的 vault 的 `protection` 显示为 `passphrase`，所以要展示状态或读取凭据的地方都先 `await ready()`：`VaultSecretResolver` 自己会做；`SecretManager.ready()` 第一次调用时还会用解锁后的 key 重新注册 provider（registry 是在解锁前建的），server 的 `/secrets` 路由会先调用它。同步的 `registry.get` 打不开 vault：解锁前建的 registry 带着 `setPreparer`，按 id 挑 provider 之前要 `await registry.prepare()`（`spawn_subagent` 就这么做），它打开 vault 并重新注册。不传这个选项时 `open` 的行为不变（`keys` 子命令和桌面应用就是这样用的）。
+
 ## 不变量（改动时别破坏）
 
 - **绝不碰 `process.env` 里的凭据**。需要凭据的 provider（`auth: "api-key" | "bearer"`）没有 key 时注册 `UnconfiguredProvider`，不构造 SDK 客户端（SDK 会自己去读环境变量）；免鉴权本地端点（`auth: "none"`）直接可用且通过无害占位 + 屏蔽认证头防止 SDK 回退环境变量。`baseURL` 总是显式传入。

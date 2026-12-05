@@ -1,0 +1,82 @@
+{
+  "providers": {
+    "anthropic": {
+      "defaultModel": "claude-opus-5-5",
+      "headers": {
+        "x-custom-meta": "golden",
+        "anthropic-beta": null
+      },
+      "compat": {
+        "thinkingMode": "adaptive",
+        "supportsFallbacks": false
+      }
+    },
+    "openai": {
+      "headers": {
+        "x-org": "albiagent-test"
+      },
+      "compat": {
+        "maxTokensField": "max_tokens",
+        "supportsDeveloperRole": true
+      }
+    },
+    "custom-responses": {
+      "name": "OpenAI Responses Custom",
+      "api": "openai-responses",
+      "baseURL": "https://responses.example.com/v1?version=v1&api-version=2026-05",
+      "auth": "bearer",
+      "defaultModel": "gpt-5",
+      "compat": {
+        "reasoningEffort": "high",
+        "reasoningSummary": "detailed",
+        "store": false,
+        "includeEncryptedReasoning": true
+      },
+      "models": [
+        {
+          "id": "gpt-5",
+          "name": "GPT 5",
+          "maxTokens": 16384,
+          "contextWindow": 400000,
+          "headers": {
+            "x-model-tag": "r1",
+            "x-suppress": null
+          },
+          "compat": {
+            "reasoningEffort": "xhigh"
+          }
+        }
+      ]
+    },
+    "gemini-custom": {
+      "name": "Gemini Proxy",
+      "api": "google-generative-ai",
+      "baseURL": "https://gemini.example.com/v1beta",
+      "auth": "api-key",
+      "defaultModel": "gemini-2.5-pro",
+      "compat": {
+        "schemaField": "parameters",
+        "includeThoughts": true,
+        "thinkingBudget": 2048,
+        "thinkingLevel": "medium"
+      },
+      "models": [
+        {
+          "id": "gemini-2.5-pro",
+          "contextWindow": 1000000
+        }
+      ]
+    },
+    "local": {
+      "name": "Local Ollama",
+      "api": "openai-completions",
+      "baseURL": "http://127.0.0.1:11434/v1",
+      "auth": "none",
+      "defaultModel": "qwen3-coder",
+      "compat": {
+        "supportsUsageInStreaming": false,
+        "requiresNonNullAssistantContent": true
+      }
+    }
+  }
+}

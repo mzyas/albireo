@@ -20,6 +20,8 @@ export interface SubagentRequest {
 }
 
 export interface TaskHost {
+  /** Await this before spawning on a provider named by id: see `ProviderRegistry.prepare`. */
+  prepareProviders?(): Promise<void>;
   spawnSubagent(req: SubagentRequest): BackgroundTaskState;
   tasks(): BackgroundTaskState[];
   getTask(id: string): BackgroundTaskState | undefined;

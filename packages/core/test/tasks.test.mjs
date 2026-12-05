@@ -414,3 +414,56 @@ test("Session.dispose aborts active foreground turn before unmounting packs and 
   assert.throws(() => session.refreshProvider(), /Session has been disposed/);
   assert.throws(() => session.spawnSubagent({ label: "x", prompt: "y" }), /Session has been disposed/);
 });
+
+test("spawn_subagent lets the registry finish preparing before it resolves a named provider", async () => {
+  const answering = (id, text) => ({
+    id,
+    defaultModel: `${id}-ready`,
+    async runTurn() {
+      return {
+        message: { role: "assistant", content: [{ type: "text", text }] },
+        stopReason: "end_turn",
+        usage: { inputTokens: 1, outputTokens: 1 },
+      };
+    },
+  });
+  const spawn = (input) => ({ toolCalls: [{ name: "spawn_subagent", input: { deliver: "none", ...input } }] });
+  const parent = new ScriptedProvider(
+    [
+      spawn({ label: "inherits", prompt: "a" }),
+      { text: "child of the parent" },
+      spawn({ label: "named", prompt: "b", provider: "late" }),
+      { text: "child of the parent" },
+      { text: "done" },
+    ],
+    "parent",
+  );
+  let prepared = 0;
+  const registry = new ProviderRegistry()
+    .register("parent", () => parent)
+    .register("late", () => ({
+      id: "late",
+      defaultModel: "late-unready",
+      async runTurn() {
+        throw new Error("not prepared yet");
+      },
+    }));
+  registry.setPreparer(async () => {
+    prepared++;
+    registry.register("late", () => answering("late", "prepared answer")).setPreparer(undefined);
+  });
+  assert.equal(registry.needsPreparation, true);
+
+  const session = new Session({ providers: registry, provider: "parent", packs: [createSubagentPack()] });
+  await session.send("first");
+  await Promise.all(session.tasks().map((t) => session.waitForTask(t.id)));
+  const named = session.tasks().find((t) => t.label === "named");
+  assert.equal(named.status, "completed", named.error);
+  assert.equal(named.model, "late-ready", "the model comes from the prepared provider");
+  assert.equal(named.output, "prepared answer");
+  assert.equal(prepared, 1, "a subagent on the parent's own provider needs no preparation");
+  assert.equal(registry.needsPreparation, false);
+  await registry.prepare();
+  assert.equal(prepared, 1);
+  await session.dispose();
+});

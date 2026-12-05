@@ -69,6 +69,7 @@ export { ScriptedProvider, type ScriptStep } from "./scripted.js";
 export class ProviderRegistry {
   private factories = new Map<string, () => Provider>();
   private cache = new Map<string, Provider>();
+  private preparer?: () => Promise<void>;
 
   register(id: string, factory: () => Provider): this {
     this.factories.set(id, factory);
@@ -87,6 +88,25 @@ export class ProviderRegistry {
 
   ids(): string[] {
     return [...this.factories.keys()];
+  }
+
+  /**
+   * For a host that registers providers before it has all they need (e.g. keys it hasn't read yet):
+   * `prepare` runs `preparer` until it is cleared with `undefined`.
+   */
+  setPreparer(preparer: (() => Promise<void>) | undefined): this {
+    this.preparer = preparer;
+    return this;
+  }
+
+  /** True while `prepare` still has something to do. */
+  get needsPreparation(): boolean {
+    return this.preparer !== undefined;
+  }
+
+  /** Finishes what the host put off, ahead of picking a provider by id with `get`. */
+  async prepare(): Promise<void> {
+    await this.preparer?.();
   }
 
   get(id: string): Provider {

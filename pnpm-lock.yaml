@@ -187,6 +187,9 @@ importers:
       '@albiagent/store':
         specifier: workspace:*
         version: link:../store
+      '@albiagent/tui':
+        specifier: workspace:*
+        version: link:../tui
       '@albiagent/vault':
         specifier: workspace:*
         version: link:../vault
@@ -267,6 +270,18 @@ importers:
       '@albiagent/core':
         specifier: workspace:*
         version: link:../core
+
+  packages/tui:
+    dependencies:
+      '@albiagent/core':
+        specifier: workspace:*
+        version: link:../core
+      '@albiagent/server':
+        specifier: workspace:*
+        version: link:../server
+      '@albiagent/vault':
+        specifier: workspace:*
+        version: link:../vault
 
   packages/vault:
     dependencies:

@@ -13,6 +13,7 @@ import {
   startPanelServer,
 } from "@albiagent/server";
 import { FileArtifactStore, type LoadedSession, SessionStore, StoreError, sameDir } from "@albiagent/store";
+import { runTui, type TuiController } from "@albiagent/tui";
 import {
   createVaultRegistry,
   ProviderConfigStore,
@@ -24,6 +25,7 @@ import {
   VaultStore,
 } from "@albiagent/vault";
 import { processKeysIO, runKeysCommand } from "./keys.js";
+import { resolveCliMode, vaultNeededAtStart } from "./mode.js";
 import { chooseSession, defaultSessionsDir, runSessionsCommand } from "./sessions.js";
 import { CancelledError, promptHidden } from "./tty.js";
 
@@ -34,7 +36,8 @@ const HELP = `albiagent — provider-neutral coding agent
 Usage: albiagent [options]
        albiagent keys [status | set <provider> | clear <provider>]   (see albiagent keys --help)
        albiagent sessions [list | delete <id>]                      (see albiagent sessions --help)
-  Without --prompt, starts the kernel and prints the URL of the GUI panel.
+  In an interactive terminal (TTY), starts the terminal UI (TUI) by default.
+  With --web (or when not a TTY), starts the kernel and prints the URL of the GUI panel.
   API keys live in an encrypted vault in your user config dir; custom provider endpoints
   live in providers.json beside it. Manage both under "API Keys" in the panel or with
   \`albiagent keys\`. Environment variables are not read for credentials.
@@ -43,7 +46,9 @@ Usage: albiagent [options]
   -p, --provider <id>   anthropic | openai | <custom> (default: anthropic, or the resumed session's)
   -m, --model <id>      model id                      (default: provider default, or the resumed session's)
       --cwd <dir>       workspace root                (default: current dir)
-      --port <n>        panel port                    (default: random free port)
+      --tui             start the interactive terminal UI (requires a TTY)
+      --web             start the browser GUI panel server instead of the TUI
+      --port <n>        panel port (with --web)       (default: random free port)
       --no-panel        with --prompt: do not start the panel server
       --yolo            auto-approve write + exec tools (use with care)
       --prompt <text>   run one prompt headlessly, print the result, exit
@@ -69,6 +74,8 @@ const { values } = parseArgs({
     provider: { type: "string", short: "p" },
     model: { type: "string", short: "m" },
     cwd: { type: "string" },
+    tui: { type: "boolean", default: false },
+    web: { type: "boolean", default: false },
     port: { type: "string" },
     "no-panel": { type: "boolean", default: false },
     yolo: { type: "boolean", default: false },
@@ -89,14 +96,31 @@ if (values.help) {
   process.stdout.write(HELP);
   process.exit(0);
 }
-if (values["no-panel"] && values.prompt === undefined) {
-  fail("--no-panel only makes sense together with --prompt (otherwise there is nothing to serve)", 2);
-}
 if (values.continue && values.resume !== undefined) {
   fail("--continue and --resume cannot be used together", 2);
 }
 
+const modeResult = resolveCliMode(
+  {
+    prompt: values.prompt,
+    tui: values.tui,
+    web: values.web,
+    noPanel: values["no-panel"],
+    port: values.port,
+  },
+  Boolean(process.stdin.isTTY && process.stdout.isTTY),
+);
+if (!modeResult.ok) fail(modeResult.message, 2);
+const mode = modeResult.mode;
+
+const initialNotices: string[] = [];
+let tuiController: TuiController | undefined;
 function note(message: string): void {
+  if (mode === "tui") {
+    if (tuiController) tuiController.pushNotice(message);
+    else initialNotices.push(message);
+    return;
+  }
   process.stderr.write(`albiagent: ${message}\n`);
 }
 
@@ -105,7 +129,9 @@ const cwd = path.resolve(values.cwd ?? process.cwd());
 
 // Credentials come only from the vault; endpoint definitions come from providers.json.
 // Missing keys become placeholder providers, so the panel can still start and be used to add them.
-const [vault, config] = await Promise.all([VaultStore.open(), ProviderConfigStore.open()]);
+// The vault is opened without asking the OS credential store yet (a process spawn: PowerShell on
+// Windows); see vaultNeededAtStart below for when that happens.
+const [vault, config] = await Promise.all([VaultStore.open({ deferKeychain: true }), ProviderConfigStore.open()]);
 const registry = createVaultRegistry(vault, {}, config);
 process.once("exit", () => vault.lock());
 
@@ -145,6 +171,14 @@ const def = config.get(providerId);
 if (!def) {
   const extra = config.error ? ` (${config.error})` : "";
   fail(`unknown provider "${providerId}". Available: ${config.ids().join(", ")}${extra}`);
+}
+
+// Unlock an os-keychain vault now if this run needs its keys from the start; the registry was built
+// without them. Otherwise whatever needs the vault later finishes opening it on first use: the
+// panel's /secrets routes, tool secrets, and subagents that name a provider.
+if (vaultNeededAtStart(mode, vault, def.auth)) {
+  await vault.ready();
+  registerVaultProviders(registry, vault, {}, config);
 }
 
 if (values.prompt !== undefined) {
@@ -203,15 +237,41 @@ const session = managed.session;
 // Every session follows the vault: a key saved in the panel reaches all of them.
 const secrets = new SecretManager({ vault, registry, config });
 manager.each((s) => secrets.track(s));
+
+if (mode === "tui") {
+  const stopSignal = () => tuiController?.close();
+  process.once("SIGINT", stopSignal);
+  process.once("SIGTERM", stopSignal);
+  try {
+    await runTui({
+      manager,
+      secrets,
+      initialSessionId: managed.id,
+      initialNotices,
+      onReady: (controller) => {
+        tuiController = controller;
+      },
+    });
+  } finally {
+    process.off("SIGINT", stopSignal);
+    process.off("SIGTERM", stopSignal);
+    await manager.dispose();
+    secrets.dispose();
+    vault.lock();
+  }
+  process.exit(0);
+}
+
 // The published package carries its own copy of the built panel (scripts/bundle-panel.mjs adds it while
 // packing). In the repo there is none, and the server falls back to the sibling @albiagent/panel build.
 const bundledPanel = new URL("../panel/", import.meta.url);
 const publicDir = existsSync(new URL("index.html", bundledPanel)) ? bundledPanel : undefined;
-const panel = values["no-panel"]
-  ? undefined
-  : await startPanelServer(manager, { port: values.port ? Number(values.port) : 0, publicDir, secrets });
+const panel =
+  mode === "web" || !values["no-panel"]
+    ? await startPanelServer(manager, { port: values.port ? Number(values.port) : 0, publicDir, secrets })
+    : undefined;
 
-if (values.prompt !== undefined) {
+if (mode === "prompt") {
   // Headless: stream to stdout, deny anything that needs approval.
   session.on((e) => {
     if (e.type === "text_delta") process.stdout.write(e.text);
@@ -219,10 +279,11 @@ if (values.prompt !== undefined) {
     else if (e.type === "approval_request") session.approve(e.id, false);
     else if (e.type === "error") process.stderr.write(`\n[error] ${e.message}\n`);
   });
-  await session.send(values.prompt);
+  await session.send(values.prompt as string);
   process.stdout.write("\n");
-  await manager.flush();
   await panel?.close();
+  await manager.dispose();
+  secrets.dispose();
   process.exit(0);
 }
 
@@ -242,7 +303,8 @@ const vaultLine = (() => {
   if (vault.error) return `Vault: ${vault.error}`;
   const activeDef = config.get(session.providerId);
   if (activeDef?.auth === "none" && vault.state !== "unlocked") {
-    return `Vault: ${vault.state} (${session.providerId} requires no API key)`;
+    const state = vault.keychainPending && vault.state === "locked" ? "not opened yet" : vault.state;
+    return `Vault: ${state} (${session.providerId} requires no API key)`;
   }
   if (vault.state === "uninitialized") return `Vault: empty — add API keys under "API Keys" in the panel`;
   if (vault.state === "locked") return `Vault: locked — unlock it under "API Keys" in the panel`;
@@ -264,6 +326,7 @@ await new Promise<void>((resolve) => {
   process.once("SIGINT", resolve);
   process.once("SIGTERM", resolve);
 });
-await manager.flush();
 await panel.close();
+await manager.dispose();
+secrets.dispose();
 process.exit(0);

@@ -1,10 +1,11 @@
 # @albiagent/cli
 
-入口是 `src/cli.ts`，编译为 `dist/cli.js`，bin 名是 `albiagent` 和 `albi`（见 `package.json`）。`src/keys.ts` 是 `albiagent keys` 子命令，`src/sessions.ts` 是 `albiagent sessions` 子命令和"选哪个会话来恢复"的逻辑，`src/tty.ts` 是终端输入（不回显的提示、读取管道 stdin）。
+入口是 `src/cli.ts`，编译为 `dist/cli.js`，bin 名是 `albiagent` 和 `albi`（见 `package.json`）。`src/mode.ts` 是启动模式分流与参数校验（`resolveCliMode`），`src/keys.ts` 是 `albiagent keys` 子命令，`src/sessions.ts` 是 `albiagent sessions` 子命令和"选哪个会话来恢复"的逻辑，`src/tty.ts` 是终端输入（不回显的提示、读取管道 stdin）。
 
 - 参数用 `node:util` 的 `parseArgs` 解析。**参数列表以 `HELP` / `KEYS_HELP` 常量和对应的 `parseArgs` options 为准**，两处要一起改。
-- 三种用法：
-  - 服务模式（不带 `--prompt`）：启动 Session 和面板服务，打印面板地址，一直运行到 SIGINT/SIGTERM。
+- 四种用法：
+  - TUI 模式（在 TTY 下不带 `--prompt` / `--web` 的默认模式，或显式传 `--tui`）：在进程内通过 `@albiagent/tui` 的 `runTui` 直接绑定 `SessionManager`、`SecretManager` 与 `Workspace` 运行终端交互界面，不启动 HTTP 服务，且启动提示、`onPackError`、`onSaveError` 全部改道为 TUI notice，禁止直接写 stderr。
+  - Web 面板服务模式（`--web` 或非 TTY 下不带 `--prompt`）：启动 Session 和面板服务，打印面板地址，一直运行到 SIGINT/SIGTERM。
   - 无头模式（`--prompt`）：把输出流式写到 stdout，自动拒绝所有需要审批的调用，跑完退出。
   - `albiagent keys …`：第一个参数是 `keys` 时，在解析主参数之前分流到 `runKeysCommand`，不启动 Session。不开面板也能查看、设置、清除 vault 里的凭据，例如只能 SSH 登录、没有浏览器的机器。
 - `--yolo` 把 `autoApprove` 扩大到全部风险等级；默认只放行 `read`。
@@ -17,7 +18,7 @@
   - 退出前（无头模式跑完、服务模式收到 SIGINT/SIGTERM）必须 `await manager.flush()`，否则最后几条消息可能还没写完。写盘失败只提示一次，对话继续。
   - 子命令 `albiagent sessions` 和 `keys` 一样，在解析主参数之前分流。
 - 启动时用 core 的 `loadInstructions(cwd)` 读工作区的 `AGENTS.md`，交给 `Session`（面板的 Context 页能看到它是否生效）；同时向 `SessionManager` 传入用户配置目录下的 `defaultArtifactsDir()`（`FileArtifactStore`）、`defaultSkillsDir()`、`defaultMcpConfigFile()` 与 `new VaultSecretResolver(vault)`，供 Artifact 卸载、工作区/用户 Skills 渐进披露与 MCP 定向服务凭据注入使用（包加载失败走 `onPackError` 提示而不阻断启动）。
-- Provider 来自 `@albiagent/vault` 的 `createVaultRegistry()`，凭据存在加密 vault，非敏感端点定义存在同目录的 `providers.json`（`ProviderConfigStore.open()`），**不读环境变量**。启动时同时打开两者，再把 `SecretManager` 交给面板服务。
+- Provider 来自 `@albiagent/vault` 的 `createVaultRegistry()`，凭据存在加密 vault，非敏感端点定义存在同目录的 `providers.json`（`ProviderConfigStore.open()`），**不读环境变量**。启动时同时打开两者，再把 `SecretManager` 交给面板服务。vault 以 `deferKeychain` 打开：先不问系统凭据库（Windows 上每问一次都要起一个 PowerShell）。启动时要不要问由 `mode.ts` 的 `vaultNeededAtStart` 决定，规则写在它的注释里；不需要时，面板的 `/secrets` 路由、工具服务凭据和指定了 provider 的子代理在第一次用到时再问。
   - `--provider` 指定的 provider 不存在（或被 `providers.json` 校验拒绝）时，服务模式与无头模式都在报错中附带 `config.error`。
   - 服务模式：vault 为空、锁定、缺 key 或 `providers.json` 损坏都照常启动，打印状态，让用户在面板里配置。
   - 无头模式：所选 provider 为 `auth: "none"` 时不要求 vault 解锁或存 key；其余情况在口令模式下于 TTY 提示输入口令（不回显），非 TTY 或缺 key 时直接 `fail()`。能不能用以 vault 的 `providerProblem` 为准（和 registry 是同一套判断，baseURL 过不了检查也算），不能用时打印它给的原因。

@@ -69,3 +69,33 @@ jobs:
       - name: Verify panel bundle
         run: node -e "const fs = require('node:fs'); if (fs.statSync('packages/panel/dist/index.html').size <= 0) process.exit(1);"
       - run: pnpm test
+
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      # The Go tests load the built panel and run the built TS packages; without them some fail and others skip.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: runtime/go.mod
+          cache-dependency-path: runtime/go.sum
+      - name: Check Go formatting
+        working-directory: runtime
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            printf 'Not gofmt-formatted:\n%s\n' "$unformatted"
+            exit 1
+          fi
+      - run: go vet ./...
+        working-directory: runtime
+      - run: go test -race ./...
+        working-directory: runtime

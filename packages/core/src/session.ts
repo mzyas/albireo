@@ -1493,6 +1493,7 @@ export class Session {
 
   private taskHost(): TaskHost {
     return {
+      prepareProviders: () => this.registry.prepare(),
       spawnSubagent: (req) => this.spawnSubagent(req),
       tasks: () => this.tasks(),
       getTask: (id) => this.getTask(id),

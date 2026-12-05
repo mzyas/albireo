@@ -1,0 +1,11 @@
+{
+  "v": 2,
+  "id": "20261122-103045-v2tree",
+  "createdAt": 1763807450000,
+  "updatedAt": 1763807458000,
+  "cwd": "/tmp/albiagent-golden-work",
+  "title": "First line title",
+  "provider": "anthropic",
+  "model": "claude-opus-5-5",
+  "messageCount": 5
+}

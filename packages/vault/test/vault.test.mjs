@@ -3,13 +3,14 @@ import { mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { builtinTools, Session } from "@albiagent/core";
+import { builtinTools, createSubagentPack, ScriptedProvider, Session } from "@albiagent/core";
 import { newKdf, parseEnvelope, seal, unseal } from "../dist/crypto.js";
 import {
   createVaultRegistry,
   DpapiProtector,
   MemoryKeyProtector,
   maskApiKey,
+  ProviderConfigStore,
   redactError,
   SecretManager,
   UnconfiguredProvider,
@@ -435,4 +436,178 @@ test("service secrets persist encrypted alongside providers and isolate per scop
       if (savedEnv === undefined) delete process.env.GITHUB_TOKEN;
       else process.env.GITHUB_TOKEN = savedEnv;
     }
+  }));
+
+/** Counts every question to the OS credential store (each one is a process spawn on Windows/macOS/Linux). */
+class CountingProtector extends MemoryKeyProtector {
+  calls = 0;
+  async available() {
+    this.calls++;
+    return super.available();
+  }
+  async load() {
+    this.calls++;
+    return super.load();
+  }
+}
+
+test("deferKeychain: open leaves the OS store alone until ready(), which then does what open would have", () =>
+  withDir(async (dir) => {
+    const protector = new CountingProtector();
+    const empty = await VaultStore.open({ dir, protector, deferKeychain: true });
+    assert.equal(protector.calls, 0, "no availability probe for a missing vault");
+    assert.equal(empty.state, "uninitialized");
+    assert.equal(empty.keychainPending, true);
+    await empty.ready();
+    await empty.ready();
+    assert.equal(protector.calls, 1, "ready() asks once");
+    assert.equal(empty.keychainPending, false);
+    assert.equal(empty.protection, "os-keychain");
+    await empty.initialize();
+    await empty.updateProvider("openai", { apiKey: KEY });
+
+    protector.calls = 0;
+    const deferred = await VaultStore.open({ dir, protector, deferKeychain: true });
+    assert.equal(protector.calls, 0, "no unlock of an os-keychain vault");
+    assert.equal(deferred.state, "locked");
+    assert.equal(deferred.protection, "os-keychain");
+    assert.equal(deferred.error, undefined);
+    await deferred.ready();
+    assert.equal(deferred.state, "unlocked");
+    assert.equal(deferred.read().providers.openai.apiKey, KEY);
+
+    // A failing unlock is reported the way open() reports it, not thrown.
+    const elsewhere = await VaultStore.open({ dir, protector: new MemoryKeyProtector(), deferKeychain: true });
+    await elsewhere.ready();
+    assert.equal(elsewhere.state, "locked");
+    assert.match(elsewhere.error, /master key is missing/);
+
+    // Without deferKeychain nothing is pending.
+    const eager = await VaultStore.open({ dir, protector });
+    assert.equal(eager.keychainPending, false);
+    assert.equal(eager.state, "unlocked");
+  }));
+
+test("deferKeychain: a passphrase vault never asks the OS store", () =>
+  withDir(async (dir) => {
+    const created = await VaultStore.open({ dir, protector: null });
+    await created.initialize(PASS);
+    const protector = new CountingProtector();
+    const deferred = await VaultStore.open({ dir, protector, deferKeychain: true });
+    await deferred.ready();
+    assert.equal(protector.calls, 0);
+    assert.equal(deferred.state, "locked");
+    assert.equal(deferred.protection, "passphrase");
+  }));
+
+test("deferKeychain: service secrets and SecretManager open the vault when first needed", () =>
+  withDir(async (dir) => {
+    const protector = new CountingProtector();
+    const created = await VaultStore.open({ dir, protector });
+    await created.initialize();
+    await created.updateProvider("openai", { apiKey: KEY });
+    await created.setServiceSecret("github", "token", "ghp_secret_value_123");
+
+    protector.calls = 0;
+    const forTools = await VaultStore.open({ dir, protector, deferKeychain: true });
+    assert.equal(await new VaultSecretResolver(forTools).get("github", "token"), "ghp_secret_value_123");
+    assert.equal(protector.calls, 1);
+
+    const vault = await VaultStore.open({ dir, protector, deferKeychain: true });
+    const registry = createVaultRegistry(vault);
+    const manager = new SecretManager({ vault, registry });
+    assert.equal(manager.status().providers.openai.configured, false);
+    assert.ok(registry.get("openai") instanceof UnconfiguredProvider);
+    await manager.ready();
+    const status = manager.status();
+    assert.equal(status.state, "unlocked");
+    assert.equal(status.providers.openai.hasKey, true);
+    assert.equal(status.providers.openai.configured, true);
+    assert.ok(!(registry.get("openai") instanceof UnconfiguredProvider), "providers re-registered with the key");
+  }));
+
+test("deferKeychain: a subagent that names a keyed provider opens the vault first", () =>
+  withDir(async (dir) => {
+    const local = { name: "Local", api: "openai-completions", baseURL: "http://127.0.0.1:9/v1", auth: "none" };
+    await writeFile(
+      path.join(dir, "providers.json"),
+      JSON.stringify({ providers: { local: { ...local, defaultModel: "m1" } } }),
+    );
+    const protector = new CountingProtector();
+    const created = await VaultStore.open({ dir, protector });
+    await created.initialize();
+    await created.updateProvider("anthropic", { apiKey: KEY, model: "saved-model" });
+    const config = await ProviderConfigStore.open({ dir });
+
+    // A headless run on a provider that needs no key leaves the vault shut. A tool secret may open it
+    // before the subagent is spawned, or the subagent may be the first to need it.
+    for (const openedByAToolFirst of [false, true]) {
+      const vault = await VaultStore.open({ dir, protector, deferKeychain: true });
+      const parentSteps = (provider) => [
+        ...(provider
+          ? [
+              {
+                toolCalls: [
+                  { name: "spawn_subagent", input: { label: "ask", prompt: "p", provider, deliver: "none" } },
+                ],
+              },
+            ]
+          : []),
+        { text: "done" },
+      ];
+      let spawnOn;
+      const registry = createVaultRegistry(
+        vault,
+        {
+          local: () => new ScriptedProvider(parentSteps(spawnOn), "local"),
+          anthropic: (cfg) => ({
+            id: "anthropic",
+            defaultModel: cfg.model,
+            async runTurn() {
+              return {
+                message: { role: "assistant", content: [{ type: "text", text: "child answer" }] },
+                stopReason: "end_turn",
+                usage: { inputTokens: 1, outputTokens: 1 },
+              };
+            },
+          }),
+        },
+        config,
+      );
+      const run = async () => {
+        const session = new Session({ providers: registry, provider: "local", packs: [createSubagentPack()] });
+        await session.send("go");
+        await Promise.all(session.tasks().map((t) => session.waitForTask(t.id)));
+        const tasks = session.tasks();
+        await session.dispose();
+        return tasks;
+      };
+
+      protector.calls = 0;
+      await run();
+      assert.equal(protector.calls, 0, "a run that names no other provider leaves the OS store alone");
+
+      if (openedByAToolFirst) await vault.ready();
+      spawnOn = "anthropic";
+      registry.register("local", () => new ScriptedProvider(parentSteps(spawnOn), "local"));
+      const [task] = await run();
+      assert.equal(task.status, "completed", task.error);
+      assert.equal(task.output, "child answer");
+      assert.equal(task.model, "saved-model");
+    }
+  }));
+
+test("deferKeychain: SecretManager.ready() re-registers even if something else opened the vault before it", () =>
+  withDir(async (dir) => {
+    const protector = new MemoryKeyProtector();
+    const created = await VaultStore.open({ dir, protector });
+    await created.initialize();
+    await created.updateProvider("openai", { apiKey: KEY });
+
+    const vault = await VaultStore.open({ dir, protector, deferKeychain: true });
+    const registry = createVaultRegistry(vault);
+    await vault.ready(); // e.g. a tool secret read while the first session was being set up
+    const manager = new SecretManager({ vault, registry });
+    await manager.ready();
+    assert.ok(!(registry.get("openai") instanceof UnconfiguredProvider));
   }));

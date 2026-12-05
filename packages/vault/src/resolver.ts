@@ -50,6 +50,7 @@ export class VaultSecretResolver implements SecretResolver {
     if (!isValidServiceSecretName(name)) {
       throw new VaultError("invalid", `Invalid secret name "${String(name)}".`);
     }
+    await this.vault.ready();
     if (this.vault.error) {
       throw new VaultError("unavailable", `The Albiagent vault could not be opened: ${this.vault.error}`);
     }
@@ -62,6 +63,7 @@ export class VaultSecretResolver implements SecretResolver {
 
   async keys(scope: string): Promise<string[]> {
     this.assertPermittedScope(scope);
+    await this.vault.ready();
     if (this.vault.error) {
       throw new VaultError("unavailable", `The Albiagent vault could not be opened: ${this.vault.error}`);
     }

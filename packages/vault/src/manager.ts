@@ -119,9 +119,13 @@ export class SecretManager {
   private changeSeq = 0;
   private listeners = new Set<() => void>();
   private unwatch?: () => void;
+  /** The registry was built before a vault opened with `deferKeychain` was ready. */
+  private readonly deferredVault: boolean;
+  private readied?: Promise<void>;
 
   constructor(opts: SecretManagerOptions) {
     this.vault = opts.vault;
+    this.deferredVault = opts.vault.keychainPending || opts.registry.needsPreparation;
     this.config = opts.config;
     this.registry = opts.registry;
     this.factories = opts.factories ?? {};
@@ -179,6 +183,17 @@ export class SecretManager {
   onChange(listener: () => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  /**
+   * Finishes opening a vault opened with `deferKeychain` (see `VaultStore.ready`), then brings the
+   * registry and sessions in line with the keys it unlocked. Until then `status()` shows such a
+   * vault as locked (or, when missing, as passphrase mode), so whatever shows the status or changes
+   * the vault awaits this first. Runs once; resolves at once for a vault opened normally.
+   */
+  ready(): Promise<void> {
+    this.readied ??= this.deferredVault ? this.vault.ready().then(() => this.changed()) : this.vault.ready();
+    return this.readied;
   }
 
   status(): SecretsStatus {

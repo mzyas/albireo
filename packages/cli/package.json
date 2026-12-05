@@ -41,6 +41,7 @@
     "@albiagent/core": "workspace:*",
     "@albiagent/server": "workspace:*",
     "@albiagent/store": "workspace:*",
+    "@albiagent/tui": "workspace:*",
     "@albiagent/vault": "workspace:*"
   }
 }
